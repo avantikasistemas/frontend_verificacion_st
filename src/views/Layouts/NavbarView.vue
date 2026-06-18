@@ -1,8 +1,8 @@
 <template>
   <nav class="navbar">
     <div class="navbar-left navbar-links">
-      <router-link to="/main" class="nav-link">Lista de Checkeo</router-link>
-      <router-link to="/carga" class="nav-link">Carga Suelta</router-link>
+      <router-link to="/main" class="nav-link">Infraestructura</router-link>
+      <router-link to="/carga" class="nav-link">Comercio Exterior</router-link>
       <!-- <router-link to="/generico" class="nav-link">Creación de Genéricos</router-link> -->
     </div>
     

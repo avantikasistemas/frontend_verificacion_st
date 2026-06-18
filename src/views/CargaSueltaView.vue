@@ -13,6 +13,14 @@
                         <form @submit.prevent="guardarCarga">
                             <div class="row mb-4">
                                 <div class="col-md-4">
+                                    <label class="form-label"><strong>Fecha y Hora Inicio:</strong> <span class="text-danger">*</span></label>
+                                    <input type="datetime-local" class="form-control" v-model="fechaHoraInicio" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label"><strong>Fecha y Hora Final:</strong> <span class="text-danger">*</span></label>
+                                    <input type="datetime-local" class="form-control" v-model="fechaHoraFinal" required>
+                                </div>
+                                <div class="col-md-4">
                                     <label class="form-label"><strong>Tipo de inspección:</strong></label>
                                     <select class="form-select" v-model="tipoInspeccionId">
                                         <option :value="null">Seleccione</option>
@@ -23,10 +31,23 @@
                                 </div>
                             </div>
 
+                            <!-- Modalidad: solo aplica para Tipo 1 (Carga Suelta) -->
+                            <div class="row mb-4" v-if="tipoInspeccionId === 1">
+                                <div class="col-md-4">
+                                    <label class="form-label"><strong>Modalidad:</strong></label>
+                                    <select class="form-select" v-model="modalidadId">
+                                        <option :value="null">Seleccione</option>
+                                        <option v-for="modalidad in modalidades" :key="modalidad.id" :value="modalidad.id">
+                                            {{ modalidad.nombre }}
+                                        </option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <!-- Campos de Aduana y Responsable (Aplican para todos los tipos) -->
-                            <div class="row mb-4" v-if="tipoInspeccionId">
+                            <div class="row mb-4" v-if="mostrarCamposFormulario">
                                 <div class="col-md-6">
-                                    <label class="form-label"><strong>Punto de Ingreso Aduanero:</strong></label>
+                                    <label class="form-label"><strong>Aduana de ingreso:</strong></label>
                                     <select class="form-select" v-model="aduanaId">
                                         <option :value="null">Seleccione una aduana</option>
                                         <option v-for="aduana in aduanas" :key="aduana.id" :value="aduana.id">
@@ -35,25 +56,20 @@
                                     </select>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label"><strong>Responsable:</strong></label>
-                                    <select class="form-select" v-model="responsableAduanaId" :disabled="!aduanaId">
-                                        <option :value="null">Seleccione un responsable</option>
-                                        <option v-for="responsable in responsablesPorAduana" :key="responsable.id" :value="responsable.id">
-                                            {{ responsable.nombre }}
-                                        </option>
-                                    </select>
+                                    <label class="form-label"><strong>Persona que realiza inspección:</strong></label>
+                                    <p class="form-control-plaintext">{{ usuarioNombre }}</p>
                                 </div>
                             </div>
 
                             <!-- Campos adicionales según tipo de inspección -->
-                            <div class="row mb-4" v-if="tipoInspeccionId">
+                            <div class="row mb-4" v-if="mostrarCamposFormulario">
                                 <!-- Campos para Tipo 1: Carga Suelta -->
                                 <template v-if="tipoInspeccionId === 1">
-                                    <div class="col-md-4">
+                                    <div class="col-md-4" v-if="!esModalidadAerea">
                                         <label class="form-label"><strong>Número de Contenedor:</strong></label>
-                                        <input type="text" class="form-control" v-model="numeroContenedor" placeholder="Ingrese número de contenedor">
+                                        <input type="text" class="form-control" v-model="numeroContenedor" placeholder="Ingrese número de contenedor" maxlength="11">
                                     </div>
-                                    <div class="col-md-4">
+                                    <div class="col-md-4" v-if="!esModalidadAerea">
                                         <label class="form-label"><strong>Número de Sello de Seguridad:</strong></label>
                                         <input type="text" class="form-control" v-model="numeroSelloSeguridad" placeholder="Ingrese número de sello">
                                     </div>
@@ -66,22 +82,26 @@
                                 <!-- Campos para Tipo 2: Contenedores -->
                                 <template v-if="tipoInspeccionId === 2">
                                     <div class="col-md-4">
-                                        <label class="form-label"><strong>Empresa de Transporte:</strong></label>
+                                        <label class="form-label"><strong>Empresa Transportadora Terrestre:</strong></label>
                                         <input type="text" class="form-control" v-model="empresaTransporte" placeholder="Ingrese empresa de transporte">
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label"><strong>Número de Contenedor:</strong></label>
-                                        <input type="text" class="form-control" v-model="numeroContenedor" placeholder="Ingrese número de contenedor">
+                                        <input type="text" class="form-control" v-model="numeroContenedor" placeholder="Ingrese número de contenedor" maxlength="11">
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label"><strong>Placa de Vehículo:</strong></label>
                                         <input type="text" class="form-control" v-model="placaVehiculo" placeholder="Ingrese placa del vehículo">
                                     </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label"><strong>Placa de Trailer:</strong></label>
+                                        <input type="text" class="form-control" v-model="placaTrailer" placeholder="Ingrese placa del trailer">
+                                    </div>
                                 </template>
                             </div>
 
                             <!-- Tabla de verificación -->
-                            <div class="tabla-verificacion-container" v-if="tipoInspeccionId">
+                            <div class="tabla-verificacion-container" v-if="mostrarCamposFormulario">
                                 <table class="tabla-verificacion">
                                     <thead>
                                         <tr>
@@ -139,25 +159,44 @@
                             </div>
 
                             <!-- Sección de imágenes -->
-                            <div class="row mt-4 mb-3" v-if="tipoInspeccionId">
+                            <div class="row mt-4 mb-3" v-if="mostrarCamposFormulario">
                                 <div class="col-md-12">
                                     <label class="form-label">
                                         <strong>Adjuntar Imágenes</strong>
-                                        <span style="color: red; font-size: 0.9rem; margin-left: 10px;">
-                                            Las imágenes deben tener un respaldo de marca de agua con la fecha y ubicación.
+                                        <span style="color: red; font-size: 1.1rem; margin-left: 10px;" v-if="tipoInspeccionId === 1">
+                                            Adjuntar evidencia fotográfica que permita verificar el estado general de la carga, la integridad de los empaques y la cantidad de bultos recibidos.
                                         </span>
                                     </label>
-                                    <div class="imagenes-container">
+                                    <!-- Tipo 2 (Contenedores): 13 evidencias fijas (opcionales) -->
+                                    <div class="row row-cols-1 row-cols-md-5 g-3" v-if="tipoInspeccionId === 2">
+                                        <div class="col" v-for="(imagen, index) in imagenesContenedor" :key="imagen.id">
+                                            <label class="form-label small mb-1">
+                                                <strong>{{ imagen.etiqueta }}</strong>
+                                            </label>
+                                            <input
+                                                type="file"
+                                                class="form-control form-control-sm"
+                                                accept="image/*"
+                                                @change="handleFileChangeContenedor($event, index)"
+                                            >
+                                            <div v-if="imagen.base64" class="preview-container">
+                                                <img :src="imagen.base64" :alt="imagen.etiqueta" class="img-preview">
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Tipo 1 (Carga Suelta): imágenes dinámicas -->
+                                    <div class="imagenes-container" v-else>
                                         <div v-for="(imagen, index) in imagenes" :key="imagen.id" class="imagen-item">
                                             <div class="input-group mb-2">
-                                                <input 
-                                                    type="file" 
-                                                    class="form-control" 
+                                                <input
+                                                    type="file"
+                                                    class="form-control"
                                                     accept="image/*"
                                                     @change="handleFileChange($event, index)"
                                                 >
-                                                <button 
-                                                    type="button" 
+                                                <button
+                                                    type="button"
                                                     class="btn btn-danger btn-sm"
                                                     @click="eliminarImagen(imagen.id)"
                                                     v-if="imagenes.length > 1"
@@ -174,10 +213,11 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <button 
-                                        type="button" 
+                                    <button
+                                        type="button"
                                         class="btn btn-primary btn-sm mt-2"
                                         @click="agregarImagen"
+                                        v-if="tipoInspeccionId !== 2"
                                     >
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" style="margin-right: 5px;">
                                             <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
@@ -187,26 +227,43 @@
                                 </div>
                             </div>
 
-                            <div class="row mb-3 mt-4" v-if="tipoInspeccionId">
+                            <div class="row mb-3 mt-4" v-if="mostrarCamposFormulario">
                                 <div class="col-md-12">
-                                    <label class="form-label"><strong>Novedades</strong></label>        
-                                    <textarea 
-                                        id="novedades" 
-                                        class="form-control" 
+                                    <label class="form-label"><strong>Novedades</strong></label>
+                                    <textarea
+                                        id="novedades"
+                                        class="form-control"
                                         rows="2"
-                                        v-model="novedades" 
+                                        v-model="novedades"
                                         :maxlength="300"
+                                        required
                                     ></textarea>
                                     <span class="text-end d-block small text-muted">{{ (novedades ? novedades.length : 0) }} / 300 caracteres</span>
                                 </div>
                             </div>
-                            <button class="btn btn-success" v-if="tipoInspeccionId">Guardar</button>
+
+                            <!-- Evidencia opcional, solo para Tipo 2 (Contenedores) -->
+                            <div class="row mb-3" v-if="mostrarCamposFormulario && tipoInspeccionId === 2">
+                                <div class="col-md-4">
+                                    <label class="form-label"><strong>{{ imagenOpcionalContenedor.etiqueta }}</strong> (opcional)</label>
+                                    <input
+                                        type="file"
+                                        class="form-control form-control-sm"
+                                        accept="image/*"
+                                        @change="handleFileChangeOpcional($event)"
+                                    >
+                                    <div v-if="imagenOpcionalContenedor.base64" class="preview-container">
+                                        <img :src="imagenOpcionalContenedor.base64" :alt="imagenOpcionalContenedor.etiqueta" class="img-preview">
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="btn btn-success" v-if="mostrarCamposFormulario">Guardar</button>
                         </form>
                     </div>
                 </div>
 
                 <!-- Tabla de registros - solo se muestra si hay tipo de inspección seleccionado -->
-                <div class="col-lg-12" v-if="tipoInspeccionId">
+                <div class="col-lg-12" v-if="mostrarCamposFormulario">
                     <div class="card p-4 mb-4">
                         <div class="row mb-4">
                             <h4>Listado de Registros</h4>
@@ -392,7 +449,19 @@
                                     <div class="col-md-6">
                                         <p><strong>Fecha de Creación:</strong> {{ detalleInspeccion.fecha_creacion }}</p>
                                     </div>
-                                    
+                                    <div class="col-md-6" v-if="detalleInspeccion.modalidad_nombre">
+                                        <p><strong>Modalidad:</strong> {{ detalleInspeccion.modalidad_nombre }}</p>
+                                    </div>
+                                    <div class="col-md-6" v-if="detalleInspeccion.fecha_hora_inicio">
+                                        <p><strong>Fecha y Hora Inicio:</strong> {{ detalleInspeccion.fecha_hora_inicio }}</p>
+                                    </div>
+                                    <div class="col-md-6" v-if="detalleInspeccion.fecha_hora_final">
+                                        <p><strong>Fecha y Hora Final:</strong> {{ detalleInspeccion.fecha_hora_final }}</p>
+                                    </div>
+                                    <div class="col-md-6" v-if="detalleInspeccion.usuario_nombre">
+                                        <p><strong>Persona que realizó la inspección:</strong> {{ detalleInspeccion.usuario_nombre }}</p>
+                                    </div>
+
                                     <!-- Campos adicionales para Tipo 1: Carga Suelta -->
                                     <template v-if="detalleInspeccion.tipo_inspeccion_id === 1">
                                         <div class="col-md-4" v-if="detalleInspeccion.numero_contenedor">
@@ -409,7 +478,7 @@
                                     <!-- Campos adicionales para Tipo 2: Contenedores -->
                                     <template v-if="detalleInspeccion.tipo_inspeccion_id === 2">
                                         <div class="col-md-4" v-if="detalleInspeccion.empresa_transporte">
-                                            <p><strong>Empresa de Transporte:</strong> {{ detalleInspeccion.empresa_transporte }}</p>
+                                            <p><strong>Empresa de Transporte Terrestre:</strong> {{ detalleInspeccion.empresa_transporte }}</p>
                                         </div>
                                         <div class="col-md-4" v-if="detalleInspeccion.numero_contenedor">
                                             <p><strong>Número de Contenedor:</strong> {{ detalleInspeccion.numero_contenedor }}</p>
@@ -417,11 +486,15 @@
                                         <div class="col-md-4" v-if="detalleInspeccion.placa_vehiculo">
                                             <p><strong>Placa de Vehículo:</strong> {{ detalleInspeccion.placa_vehiculo }}</p>
                                         </div>
+                                        <div class="col-md-4" v-if="detalleInspeccion.placa_trailer">
+                                            <p><strong>Placa de Trailer:</strong> {{ detalleInspeccion.placa_trailer }}</p>
+                                        </div>
                                     </template>
                                     
                                     <!-- Campos de aduana (aplican a todos los tipos) -->
+                                    <div class="w-100"></div>
                                     <div class="col-md-6" v-if="detalleInspeccion.aduana_nombre">
-                                        <p><strong>Aduana:</strong> {{ detalleInspeccion.aduana_nombre }}</p>
+                                        <p><strong>Aduana de ingreso:</strong> {{ detalleInspeccion.aduana_nombre }}</p>
                                     </div>
                                     <div class="col-md-6" v-if="detalleInspeccion.responsable_aduana_nombre">
                                         <p><strong>Responsable Aduana:</strong> {{ detalleInspeccion.responsable_aduana_nombre }}</p>
@@ -487,7 +560,7 @@
                                                 @click="abrirImagenCompleta(imagen)"
                                             >
                                             <div class="card-body p-2">
-                                                <small class="text-muted">{{ imagen.nombre_archivo }}</small>
+                                                <small class="text-muted">{{ imagen.etiqueta || imagen.nombre_archivo }}</small>
                                             </div>
                                         </div>
                                     </div>
@@ -504,6 +577,9 @@
                         </div>
                     </div>
                     <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" @click="generarPdfDetalle" :disabled="generandoPdf">
+                            {{ generandoPdf ? 'Generando...' : 'Generar PDF' }}
+                        </button>
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
                     </div>
                 </div>
@@ -522,7 +598,7 @@
 
 <script setup>
 
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { Modal } from 'bootstrap';
@@ -564,6 +640,10 @@ axios.interceptors.response.use(
 
 const tipoInspeccionId = ref(null);
 const tiposInspeccion = ref([]);
+const fechaHoraInicio = ref(null);
+const fechaHoraFinal = ref(null);
+const modalidadId = ref(null);
+const modalidades = ref([]);
 const fechaDesde = ref(null);
 const fechaHasta = ref(null);
 const fechaDesdeFormateada = ref(null);
@@ -575,15 +655,44 @@ const numeroSelloSeguridad = ref(null);
 const documentoTransporte = ref(null);
 const empresaTransporte = ref(null);
 const placaVehiculo = ref(null);
+const placaTrailer = ref(null);
 
 // Campos de aduana y responsable
 const aduanaId = ref(null);
 const aduanas = ref([]);
-const responsableAduanaId = ref(null);
-const responsablesPorAduana = ref([]);
+const usuarioNombre = ref('Usuario');
 
 const imagenes = ref([{ id: 1, base64: null, nombre: null }]);
 const contadorImagenes = ref(1);
+
+// Evidencias fotográficas fijas y obligatorias para Tipo 2 (Contenedores)
+const EVIDENCIAS_OBLIGATORIAS_CONTENEDORES = [
+    'Puertas con sellos',
+    'Placa CSC',
+    'Sello de seguridad 1',
+    'Sello de seguridad 2',
+    'Sello de seguridad 3',
+    'Frontal del contenedor',
+    'Costado izquierdo',
+    'Costado derecho',
+    'Interior general',
+    'Pared frontal interna',
+    'Interna del piso',
+    'Interna del techo',
+    'Prueba de luz',
+];
+const EVIDENCIA_OPCIONAL_CONTENEDORES = 'Hallazgo o anomalía';
+
+const crearImagenesContenedorVacias = () => EVIDENCIAS_OBLIGATORIAS_CONTENEDORES.map((etiqueta, idx) => ({
+    id: idx + 1,
+    etiqueta,
+    base64: null,
+    nombre: null,
+}));
+const crearImagenOpcionalVacia = () => ({ etiqueta: EVIDENCIA_OPCIONAL_CONTENEDORES, base64: null, nombre: null });
+
+const imagenesContenedor = ref(crearImagenesContenedorVacias());
+const imagenOpcionalContenedor = ref(crearImagenOpcionalVacia());
 
 const aspectosCarga = ref([]);
 const aspectosGeneralesDinamicos = ref({});
@@ -593,6 +702,7 @@ const registros = ref([]);
 
 const detalleInspeccion = ref(null);
 const modalDetalleInstance = ref(null);
+const generandoPdf = ref(false);
 
 const msg = ref('');
 const errorMsg = ref('');
@@ -603,6 +713,18 @@ const modalErrorInstance = ref(null);
 
 const loading = ref(false);
 const loading_msg = ref('');
+
+const esModalidadAerea = computed(() => {
+    const modalidad = modalidades.value.find(m => m.id === modalidadId.value);
+    return modalidad ? modalidad.nombre.trim().toLowerCase() === 'aéreo' : false;
+});
+
+// Para Carga Suelta (tipo 1) el resto del formulario solo aparece tras elegir modalidad
+const mostrarCamposFormulario = computed(() => {
+    if (!tipoInspeccionId.value) return false;
+    if (tipoInspeccionId.value === 1) return !!modalidadId.value;
+    return true;
+});
 
 const total_paginas = ref(0);
 const total_registros = ref(0);
@@ -616,34 +738,61 @@ const guardarCarga = async () => {
         modalErrorInstance.value.show();
         return;
     }
+    if (!fechaHoraInicio.value || !fechaHoraFinal.value) {
+        errorMsg.value = 'Por favor, indique la fecha y hora de inicio y final de la inspección.';
+        modalErrorInstance.value.show();
+        return;
+    }
     try {
         loading.value = true;
         loading_msg.value = 'Guardando...';
 
-        // Filtrar solo las imágenes que tengan base64
-        const imagenesConDatos = imagenes.value
-            .filter(img => img.base64 !== null)
-            .map(img => ({
-                nombre: img.nombre,
-                base64: img.base64
-            }));
+        // Armar las imágenes a enviar según el tipo de inspección
+        let imagenesConDatos;
+        if (tipoInspeccionId.value === 2) {
+            imagenesConDatos = imagenesContenedor.value
+                .filter(img => img.base64 !== null)
+                .map(img => ({
+                    nombre: img.nombre,
+                    base64: img.base64,
+                    etiqueta: img.etiqueta
+                }));
+            if (imagenOpcionalContenedor.value.base64) {
+                imagenesConDatos.push({
+                    nombre: imagenOpcionalContenedor.value.nombre,
+                    base64: imagenOpcionalContenedor.value.base64,
+                    etiqueta: imagenOpcionalContenedor.value.etiqueta
+                });
+            }
+        } else {
+            // Filtrar solo las imágenes que tengan base64
+            imagenesConDatos = imagenes.value
+                .filter(img => img.base64 !== null)
+                .map(img => ({
+                    nombre: img.nombre,
+                    base64: img.base64
+                }));
+        }
 
         const response = await axios.post(
             `${apiUrl}/guardar_carga`,
-            { 
+            {
                 tipo_inspeccion_id: tipoInspeccionId.value,
+                modalidad_id: modalidadId.value,
+                fecha_hora_inicio: fechaHoraInicio.value,
+                fecha_hora_final: fechaHoraFinal.value,
                 aspectos_generales_dinamicos: aspectosGeneralesDinamicos.value,
                 imagenes: imagenesConDatos,
                 novedades: novedades.value,
-                // Campos de aduana y responsable
+                // Campo de aduana
                 aduana_id: aduanaId.value,
-                responsable_aduana_id: responsableAduanaId.value,
                 // Campos adicionales según tipo de inspección
                 numero_contenedor: numeroContenedor.value,
                 numero_sello_seguridad: numeroSelloSeguridad.value,
                 documento_transporte: documentoTransporte.value,
                 empresa_transporte: empresaTransporte.value,
                 placa_vehiculo: placaVehiculo.value,
+                placa_trailer: placaTrailer.value,
             },
             {
                 headers: {
@@ -772,7 +921,10 @@ const exportarExcel = async () => {
 // Función para limpiar los campos del formulario
 const limpiar = () => {
     tipoInspeccionId.value = null;
-    
+    modalidadId.value = null;
+    fechaHoraInicio.value = null;
+    fechaHoraFinal.value = null;
+
     // Limpiar aspectos dinámicos
     aspectosGeneralesDinamicos.value = {};
     aspectosCarga.value = [];
@@ -780,7 +932,9 @@ const limpiar = () => {
     // Limpiar imágenes
     imagenes.value = [{ id: 1, base64: null, nombre: null }];
     contadorImagenes.value = 1;
-    
+    imagenesContenedor.value = crearImagenesContenedorVacias();
+    imagenOpcionalContenedor.value = crearImagenOpcionalVacia();
+
     novedades.value = null;
     
     // Limpiar campos adicionales
@@ -789,11 +943,10 @@ const limpiar = () => {
     documentoTransporte.value = null;
     empresaTransporte.value = null;
     placaVehiculo.value = null;
+    placaTrailer.value = null;
     
     // Limpiar campos de aduana
     aduanaId.value = null;
-    responsableAduanaId.value = null;
-    responsablesPorAduana.value = [];
 };
 
 // Función para agregar un nuevo input de imagen
@@ -847,6 +1000,43 @@ const handleFileChange = (event, index) => {
     }
 };
 
+// Función auxiliar para validar una imagen antes de convertirla a base64
+const validarYLeerImagen = (file, onSuccess) => {
+    if (!file.type.startsWith('image/')) {
+        errorMsg.value = 'Solo se permiten archivos de imagen.';
+        modalErrorInstance.value.show();
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        errorMsg.value = 'La imagen no debe superar los 5MB.';
+        modalErrorInstance.value.show();
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => onSuccess(e.target.result, file.name);
+    reader.readAsDataURL(file);
+};
+
+// Función para manejar el cambio de archivo de una evidencia fija (Tipo 2 - Contenedores)
+const handleFileChangeContenedor = (event, index) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    validarYLeerImagen(file, (base64, nombre) => {
+        imagenesContenedor.value[index].base64 = base64;
+        imagenesContenedor.value[index].nombre = nombre;
+    });
+};
+
+// Función para manejar el cambio de archivo de la evidencia opcional (Tipo 2 - Contenedores)
+const handleFileChangeOpcional = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    validarYLeerImagen(file, (base64, nombre) => {
+        imagenOpcionalContenedor.value.base64 = base64;
+        imagenOpcionalContenedor.value.nombre = nombre;
+    });
+};
+
 // ✅ Función para cambiar pagina del paginador
 const changePage = async (newPosition) => {
   position.value = newPosition;
@@ -884,6 +1074,27 @@ const cargarTiposInspeccion = async () => {
     }
 };
 
+// Función para cargar las modalidades de inspección
+const cargarModalidades = async () => {
+    try {
+        const response = await axios.post(
+            `${apiUrl}/obtener_modalidad_inspeccion`,
+            {},
+            {
+                headers: {
+                    Accept: "application/json",
+                }
+            }
+        );
+        if (response.status === 200) {
+            modalidades.value = response.data.data || [];
+        }
+    } catch (error) {
+        console.error('Error al cargar modalidades de inspección:', error);
+        modalidades.value = [];
+    }
+};
+
 // Función para cargar las aduanas
 const cargarAduanas = async () => {
     try {
@@ -908,27 +1119,24 @@ const cargarAduanas = async () => {
     }
 };
 
-// Función para cargar los responsables por aduana
-const cargarResponsablesPorAduana = async (aduana_id) => {
+// Función para cargar las aduanas según la modalidad (solo aplica para Carga Suelta)
+const cargarAduanasPorModalidad = async (modalidad_id) => {
     try {
-        console.log('Cargando responsables para aduana:', aduana_id);
         const response = await axios.post(
-            `${apiUrl}/obtener_responsables_por_aduana`,
-            { aduana_id: aduana_id },
+            `${apiUrl}/obtener_aduanas_por_modalidad`,
+            { modalidad_id: modalidad_id },
             {
                 headers: {
                     Accept: "application/json",
                 }
             }
         );
-        console.log('Respuesta de responsables:', response.data);
-        if (response.status === 200 && response.data.code === 200) {
-            responsablesPorAduana.value = response.data.data || [];
-            console.log('Responsables cargados:', responsablesPorAduana.value);
+        if (response.status === 200) {
+            aduanas.value = response.data.data || [];
         }
     } catch (error) {
-        console.error('Error al cargar responsables por aduana:', error);
-        responsablesPorAduana.value = [];
+        console.error('Error al cargar aduanas por modalidad:', error);
+        aduanas.value = [];
     }
 };
 
@@ -974,39 +1182,65 @@ watch(tipoInspeccionId, (newValue, oldValue) => {
     if (newValue) {
         cargarAspectosPorTipo(newValue);
         cargarDatos(); // Cargar los datos cuando se selecciona un tipo
-        
+
+        // Cargar modalidades solo cuando se elige Carga Suelta (tipo 1)
+        if (newValue === 1) {
+            cargarModalidades();
+            // Las aduanas dependen de la modalidad; se cargan cuando se seleccione una
+            aduanas.value = [];
+        } else if (newValue === 2) {
+            // Contenedores no depende de modalidad: se cargan todas las aduanas
+            cargarAduanas();
+        }
+
         // Limpiar campos adicionales cuando cambia el tipo de inspección
         if (oldValue !== newValue) {
+            modalidadId.value = null;
             numeroContenedor.value = null;
             numeroSelloSeguridad.value = null;
             documentoTransporte.value = null;
             empresaTransporte.value = null;
             placaVehiculo.value = null;
+            placaTrailer.value = null;
             aduanaId.value = null;
-            responsableAduanaId.value = null;
-            responsablesPorAduana.value = [];
+            imagenes.value = [{ id: 1, base64: null, nombre: null }];
+            contadorImagenes.value = 1;
+            imagenesContenedor.value = crearImagenesContenedorVacias();
+            imagenOpcionalContenedor.value = crearImagenOpcionalVacia();
         }
     } else {
         aspectosCarga.value = [];
         aspectosGeneralesDinamicos.value = {};
+        modalidadId.value = null;
         numeroContenedor.value = null;
         numeroSelloSeguridad.value = null;
         documentoTransporte.value = null;
         empresaTransporte.value = null;
         placaVehiculo.value = null;
+        placaTrailer.value = null;
         aduanaId.value = null;
-        responsableAduanaId.value = null;
-        responsablesPorAduana.value = [];
+        imagenes.value = [{ id: 1, base64: null, nombre: null }];
+        contadorImagenes.value = 1;
+        imagenesContenedor.value = crearImagenesContenedorVacias();
+        imagenOpcionalContenedor.value = crearImagenOpcionalVacia();
     }
 });
 
-// Watcher para detectar cambios en aduana y cargar responsables
-watch(aduanaId, (newValue) => {
+// Watcher para limpiar Contenedor/Sello cuando la modalidad es Aérea
+watch(esModalidadAerea, (newValue) => {
     if (newValue) {
-        cargarResponsablesPorAduana(newValue);
-    } else {
-        responsablesPorAduana.value = [];
-        responsableAduanaId.value = null;
+        numeroContenedor.value = null;
+        numeroSelloSeguridad.value = null;
+    }
+});
+
+// Watcher para cargar las aduanas según la modalidad elegida (solo Carga Suelta)
+watch(modalidadId, (newValue) => {
+    aduanaId.value = null;
+    if (newValue && tipoInspeccionId.value === 1) {
+        cargarAduanasPorModalidad(newValue);
+    } else if (tipoInspeccionId.value === 1) {
+        aduanas.value = [];
     }
 });
 
@@ -1029,6 +1263,38 @@ const abrirImagenCompleta = (imagen) => {
     window.open(url, '_blank');
 };
 
+// Función para generar y descargar el PDF del detalle de la inspección
+const generarPdfDetalle = async () => {
+    if (!detalleInspeccion.value) return;
+    try {
+        generandoPdf.value = true;
+        const response = await axios.post(
+            `${apiUrl}/generar_pdf_inspeccion_carga`,
+            { id: detalleInspeccion.value.id },
+            {
+                headers: {
+                    Accept: "application/json",
+                },
+                responseType: 'blob'
+            }
+        );
+        const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `inspeccion_${detalleInspeccion.value.id}.pdf`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error('Error al generar el PDF:', error);
+        errorMsg.value = 'Error al generar el PDF de la inspección.';
+        modalErrorInstance.value.show();
+    } finally {
+        generandoPdf.value = false;
+    }
+};
+
 // Código que se ejecuta al montar el componente
 onMounted(() => {
   modalInstance.value = new Modal(exitoModal);
@@ -1040,6 +1306,19 @@ onMounted(() => {
   cargarTiposInspeccion();
   cargarAduanas();
   // No cargar datos automáticamente, solo cuando se seleccione un tipo
+
+  // Obtener el nombre del usuario logueado para mostrarlo como texto (no se guarda en BD)
+  const userStr = localStorage.getItem('user');
+  if (userStr) {
+    try {
+      const user = JSON.parse(userStr);
+      if (user && user.nombre) {
+        usuarioNombre.value = user.nombre;
+      }
+    } catch (error) {
+      console.error('Error al parsear datos de usuario:', error);
+    }
+  }
 });
 
 </script>
