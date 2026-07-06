@@ -305,7 +305,7 @@
                             <table class="tabla-registros w-100">
                                 <thead>
                                     <tr>
-                                        <th>ID</th>
+                                        <th>{{ tipoInspeccionId === 1 ? 'DOC. TRANSPORTE' : 'N° CONTENEDOR' }}</th>
                                         <th>TIPO INSPECCIÓN</th>
                                         <th>USUARIO</th>
                                         <th>FECHA CREACIÓN</th>
@@ -315,7 +315,7 @@
                                 </thead>
                                 <tbody>
                                     <tr v-for="reg in registros" :key="reg.id">
-                                        <td>{{ reg.id }}</td>
+                                        <td>{{ reg.tipo_inspeccion_id === 1 ? (reg.documento_transporte || 'N/A') : (reg.numero_contenedor || 'N/A') }}</td>
                                         <td>{{ reg.tipo_inspeccion_nombre }}</td>
                                         <td>{{ reg.usuario || 'N/A' }}</td>
                                         <td>{{ reg.fecha_creacion }}</td>
