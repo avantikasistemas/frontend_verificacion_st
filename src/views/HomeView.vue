@@ -606,9 +606,8 @@ const cargarDatos = async () => {
         );
         if (response.status === 200) {
             registros.value = response.data.data.registros;
-            total_registros.value = response.data.data.cant_registros;
-            // Calcular total de páginas
-            total_paginas.value = Math.ceil(total_registros.value / parseInt(limit.value));
+            total_registros.value = response.data.data.total_registros;
+            total_paginas.value = response.data.data.total_pag;
         }
     } catch (error) {
         console.error(error);
