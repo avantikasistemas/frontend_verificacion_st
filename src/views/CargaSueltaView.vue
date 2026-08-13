@@ -167,7 +167,7 @@
                                             Adjuntar evidencia fotográfica que permita verificar el estado general de la carga, la integridad de los empaques y la cantidad de bultos recibidos.
                                         </span>
                                     </label>
-                                    <!-- Tipo 2 (Contenedores): 13 evidencias fijas (opcionales) -->
+                                    <!-- Tipo 2 (Contenedores): evidencias fijas (opcionales) -->
                                     <div class="row row-cols-1 row-cols-md-5 g-3" v-if="tipoInspeccionId === 2">
                                         <div class="col" v-for="(imagen, index) in imagenesContenedor" :key="imagen.id">
                                             <label class="form-label small mb-1">
@@ -176,11 +176,12 @@
                                             <input
                                                 type="file"
                                                 class="form-control form-control-sm"
-                                                accept="image/*"
+                                                :accept="imagen.etiqueta === 'Revisión M/cia' ? 'application/pdf' : 'image/*'"
                                                 @change="handleFileChangeContenedor($event, index)"
                                             >
                                             <div v-if="imagen.base64" class="preview-container">
-                                                <img :src="imagen.base64" :alt="imagen.etiqueta" class="img-preview">
+                                                <img v-if="imagen.base64.startsWith('data:image')" :src="imagen.base64" :alt="imagen.etiqueta" class="img-preview">
+                                                <span v-else class="nombre-archivo">📄 {{ imagen.nombre }}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -224,6 +225,25 @@
                                         </svg>
                                         Agregar otra imagen
                                     </button>
+
+                                    <!-- Tipo 1 (Carga Suelta): evidencias fijas adicionales (opcionales) -->
+                                    <div class="row row-cols-1 row-cols-md-5 g-3 mt-3" v-if="tipoInspeccionId === 1">
+                                        <div class="col" v-for="(imagen, index) in imagenesFijasCarga" :key="imagen.id">
+                                            <label class="form-label small mb-1">
+                                                <strong>{{ imagen.etiqueta }}</strong>
+                                            </label>
+                                            <input
+                                                type="file"
+                                                class="form-control form-control-sm"
+                                                :accept="imagen.etiqueta === 'Revisión M/cia' ? 'application/pdf' : 'image/*'"
+                                                @change="handleFileChangeFijaCarga($event, index)"
+                                            >
+                                            <div v-if="imagen.base64" class="preview-container">
+                                                <img v-if="imagen.base64.startsWith('data:image')" :src="imagen.base64" :alt="imagen.etiqueta" class="img-preview">
+                                                <span v-else class="nombre-archivo">📄 {{ imagen.nombre }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -552,13 +572,23 @@
                                 <div class="row">
                                     <div class="col-md-4 mb-3" v-for="imagen in detalleInspeccion.imagenes" :key="imagen.id">
                                         <div class="card">
-                                            <img 
-                                                :src="`${apiUrl.replace('/api', '')}/Uploads/${imagen.ruta_archivo}`" 
+                                            <img
+                                                v-if="!esArchivoPdf(imagen)"
+                                                :src="`${apiUrl.replace('/api', '')}/Uploads/${imagen.ruta_archivo}`"
                                                 :alt="imagen.nombre_archivo"
                                                 class="card-img-top"
                                                 style="height: 200px; object-fit: cover; cursor: pointer;"
                                                 @click="abrirImagenCompleta(imagen)"
                                             >
+                                            <div
+                                                v-else
+                                                class="d-flex flex-column align-items-center justify-content-center"
+                                                style="height: 200px; cursor: pointer; background: #f1f3f5;"
+                                                @click="abrirImagenCompleta(imagen)"
+                                            >
+                                                <span style="font-size: 3rem;">📄</span>
+                                                <small>Ver PDF</small>
+                                            </div>
                                             <div class="card-body p-2">
                                                 <small class="text-muted">{{ imagen.etiqueta || imagen.nombre_archivo }}</small>
                                             </div>
@@ -680,8 +710,22 @@ const EVIDENCIAS_OBLIGATORIAS_CONTENEDORES = [
     'Interna del piso',
     'Interna del techo',
     'Prueba de luz',
+    'Trazabilidad del GPS',
+    'Estado de la Carga 1',
+    'Estado de la Carga 2',
+    'Estado de la Carga 3',
+    'Revisión M/cia',
 ];
 const EVIDENCIA_OPCIONAL_CONTENEDORES = 'Hallazgo o anomalía';
+
+// Evidencias fijas adicionales para Tipo 1 (Carga Suelta), complementarias a las imágenes dinámicas
+const EVIDENCIAS_FIJAS_CARGA_SUELTA = [
+    'Trazabilidad del GPS',
+    'Estado de la Carga 1',
+    'Estado de la Carga 2',
+    'Estado de la Carga 3',
+    'Revisión M/cia',
+];
 
 const crearImagenesContenedorVacias = () => EVIDENCIAS_OBLIGATORIAS_CONTENEDORES.map((etiqueta, idx) => ({
     id: idx + 1,
@@ -690,9 +734,16 @@ const crearImagenesContenedorVacias = () => EVIDENCIAS_OBLIGATORIAS_CONTENEDORES
     nombre: null,
 }));
 const crearImagenOpcionalVacia = () => ({ etiqueta: EVIDENCIA_OPCIONAL_CONTENEDORES, base64: null, nombre: null });
+const crearImagenesFijasCargaVacias = () => EVIDENCIAS_FIJAS_CARGA_SUELTA.map((etiqueta, idx) => ({
+    id: idx + 1,
+    etiqueta,
+    base64: null,
+    nombre: null,
+}));
 
 const imagenesContenedor = ref(crearImagenesContenedorVacias());
 const imagenOpcionalContenedor = ref(crearImagenOpcionalVacia());
+const imagenesFijasCarga = ref(crearImagenesFijasCargaVacias());
 
 const aspectosCarga = ref([]);
 const aspectosGeneralesDinamicos = ref({});
@@ -772,6 +823,18 @@ const guardarCarga = async () => {
                     nombre: img.nombre,
                     base64: img.base64
                 }));
+
+            // Para Carga Suelta (tipo 1), agregar también las evidencias fijas adicionales
+            if (tipoInspeccionId.value === 1) {
+                const fijasConDatos = imagenesFijasCarga.value
+                    .filter(img => img.base64 !== null)
+                    .map(img => ({
+                        nombre: img.nombre,
+                        base64: img.base64,
+                        etiqueta: img.etiqueta
+                    }));
+                imagenesConDatos = imagenesConDatos.concat(fijasConDatos);
+            }
         }
 
         const response = await axios.post(
@@ -934,6 +997,7 @@ const limpiar = () => {
     contadorImagenes.value = 1;
     imagenesContenedor.value = crearImagenesContenedorVacias();
     imagenOpcionalContenedor.value = crearImagenOpcionalVacia();
+    imagenesFijasCarga.value = crearImagenesFijasCargaVacias();
 
     novedades.value = null;
     
@@ -1000,15 +1064,21 @@ const handleFileChange = (event, index) => {
     }
 };
 
-// Función auxiliar para validar una imagen antes de convertirla a base64
-const validarYLeerImagen = (file, onSuccess) => {
-    if (!file.type.startsWith('image/')) {
+// Función auxiliar para validar una imagen (o un PDF, si se permite) antes de convertirla a base64
+const validarYLeerImagen = (file, onSuccess, permitirSoloPdf = false) => {
+    if (permitirSoloPdf) {
+        if (file.type !== 'application/pdf') {
+            errorMsg.value = 'Solo se permiten archivos PDF.';
+            modalErrorInstance.value.show();
+            return;
+        }
+    } else if (!file.type.startsWith('image/')) {
         errorMsg.value = 'Solo se permiten archivos de imagen.';
         modalErrorInstance.value.show();
         return;
     }
     if (file.size > 5 * 1024 * 1024) {
-        errorMsg.value = 'La imagen no debe superar los 5MB.';
+        errorMsg.value = `El archivo no debe superar los 5MB.`;
         modalErrorInstance.value.show();
         return;
     }
@@ -1021,10 +1091,22 @@ const validarYLeerImagen = (file, onSuccess) => {
 const handleFileChangeContenedor = (event, index) => {
     const file = event.target.files[0];
     if (!file) return;
+    const esSoloPdf = imagenesContenedor.value[index].etiqueta === 'Revisión M/cia';
     validarYLeerImagen(file, (base64, nombre) => {
         imagenesContenedor.value[index].base64 = base64;
         imagenesContenedor.value[index].nombre = nombre;
-    });
+    }, esSoloPdf);
+};
+
+// Función para manejar el cambio de archivo de una evidencia fija adicional (Tipo 1 - Carga Suelta)
+const handleFileChangeFijaCarga = (event, index) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const esSoloPdf = imagenesFijasCarga.value[index].etiqueta === 'Revisión M/cia';
+    validarYLeerImagen(file, (base64, nombre) => {
+        imagenesFijasCarga.value[index].base64 = base64;
+        imagenesFijasCarga.value[index].nombre = nombre;
+    }, esSoloPdf);
 };
 
 // Función para manejar el cambio de archivo de la evidencia opcional (Tipo 2 - Contenedores)
@@ -1261,6 +1343,12 @@ const verDetalle = (inspeccion) => {
 const abrirImagenCompleta = (imagen) => {
     const url = `${apiUrl.replace('/api', '')}/Uploads/${imagen.ruta_archivo}`;
     window.open(url, '_blank');
+};
+
+// Función para determinar si un archivo adjunto es un PDF
+const esArchivoPdf = (imagen) => {
+    const nombre = imagen.ruta_archivo || imagen.nombre_archivo || '';
+    return nombre.toLowerCase().endsWith('.pdf');
 };
 
 // Función para generar y descargar el PDF del detalle de la inspección

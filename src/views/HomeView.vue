@@ -424,12 +424,15 @@
                         </div>
                     </div>
                     <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" @click="generarPdfDetalle" :disabled="generandoPdf">
+                            {{ generandoPdf ? 'Generando...' : 'Generar PDF' }}
+                        </button>
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
                     </div>
                 </div>
             </div>
         </div>
-        
+
         <!-- Overlay de carga -->
         <div v-if="loading" class="loading-overlay">
             <div class="spinner-border text-light" role="status">
@@ -505,6 +508,7 @@ const registros = ref([]);
 // Variable para el detalle
 const detalleInspeccion = ref(null);
 const modalDetalleInstance = ref(null);
+const generandoPdf = ref(false);
 
 const msg = ref('');
 const errorMsg = ref('');
@@ -741,6 +745,38 @@ const verDetalle = (inspeccion) => {
 const abrirImagenCompleta = (imagen) => {
     const url = `${apiUrl.replace('/api', '')}/Uploads/${imagen.ruta_archivo}`;
     window.open(url, '_blank');
+};
+
+// Función para generar y descargar el PDF del detalle de la verificación
+const generarPdfDetalle = async () => {
+    if (!detalleInspeccion.value) return;
+    try {
+        generandoPdf.value = true;
+        const response = await axios.post(
+            `${apiUrl}/generar_pdf_verificacion`,
+            { id: detalleInspeccion.value.id },
+            {
+                headers: {
+                    Accept: "application/json",
+                },
+                responseType: 'blob'
+            }
+        );
+        const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `verificacion_${detalleInspeccion.value.id}.pdf`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error('Error al generar el PDF:', error);
+        errorMsg.value = 'Error al generar el PDF de la verificación.';
+        modalErrorInstance.value.show();
+    } finally {
+        generandoPdf.value = false;
+    }
 };
 
 // Función para limpiar los campos del formulario
